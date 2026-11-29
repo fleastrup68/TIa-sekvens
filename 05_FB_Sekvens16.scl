@@ -124,8 +124,10 @@ BEGIN
 	//  - Status, stepoversigt og log som tekstlinjer opdateres af blokken.
 	//
 	// Retain:
-	//  - Step-nr, steptimer og log ligger i en global RETAIN-DB (io_Data/io_Log),
-	//    så de bevares når instans-DB'en reinitialiseres.
+	//  - Step-nr, steptimer og log ligger i en global DB (io_Data/io_Log), så de
+	//    bevares når instans-DB'en reinitialiseres.
+	//  - io_Data er RETAIN. io_Log er som standard IKKE retain (tømmes ved
+	//    spændingsfald / STOP->RUN) - sæt Retain i DB'en hvis loggen skal bevares.
 	//  - Efter spændingsgenkomst eller reinit går sekvensen i genstart-pause i det
 	//    gemte step (o_RestartHold) indtil Start (fortsæt) eller Reset (step 0).
 	//
@@ -135,6 +137,7 @@ BEGIN
 	//                      konfiguration som indgange, steptekst i log, tvang
 	// 2.1      2026-11-26  HMI-interface (io_HMI)
 	// 2.2      2026-11-26  Program_Alarm for timeout med prefix (i_Prefix)
+	// 2.3      2026-11-29  Log ikke retain som standard (kun ændret i Sekvens_Data)
 	//=============================================================================
 
 	REGION Opstart og cyklustid

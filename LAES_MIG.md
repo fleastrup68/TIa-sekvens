@@ -10,7 +10,7 @@
 | `04_FC_SekvensTekst.scl` | To hjælpe-FC'er der laver loglinjer som tekst til HMI |
 | `05_FB_Sekvens16.scl` | Sekvensmotoren – genbruges **uændret** i alle sekvenser |
 | `06_FB_MinSekvens.scl` | **Skabelonen** – kopiér og ret for hver ny sekvens |
-| `07_Sekvens_Data.db` | Global DB (RETAIN) med step-nr og log for hver sekvens |
+| `07_Sekvens_Data.db` | Global DB med step-nr (retain) og log (ikke retain som standard) for hver sekvens |
 | `08_Sekvens_HMI.db` | Global DB (ikke retain) med HMI-interface for hver sekvens |
 | `09_MinSekvens_DB.db` | Instans-DB til skabelonen |
 
@@ -30,7 +30,7 @@
                    io_Log  := "Sekvens_Data".MinSekvens_Log,
                    io_HMI  := "Sekvens_HMI".MinSekvens);
    ```
-4. Tjek i `Sekvens_Data` at **Retain** er sat på begge linjer.
+4. Tjek i `Sekvens_Data` at **Retain** er sat på `MinSekvens`. Loggen `MinSekvens_Log` er ikke retain som standard.
 
 Virker på S7-1500 og S7-1200 (bruger `RUNTIME` og `RD_LOC_T`).
 
@@ -42,7 +42,7 @@ men step og log bevares. Efter en reinit (eller spændingsgenkomst) står sekven
 sit gemte step (`o_RestartHold`) og aktuatorerne er slukket, indtil operatøren giver
 **Start** (fortsæt) eller **Reset** (step 0).
 
-Ønsker du ikke loggen i retain-hukommelsen (~4 kB), fjern Retain på `MinSekvens_Log`.
+Loggen er som standard **ikke retain** – den tømmes ved spændingsfald og STOP→RUN, men bevares ved reinit af instans-DB'en. Skal den overleve spændingsfald, sæt flueben i **Retain** ud for `MinSekvens_Log` i `Sekvens_Data` (~4 kB retain-hukommelse pr. sekvens).
 
 ## Sådan skrives et step
 
@@ -211,7 +211,7 @@ Rådata: `Sekvens_Data.MinSekvens_Log[0..49]` – `[0]` er nyeste. Hver linje: `
 
 1. Kopiér `FB_MinSekvens` → fx `FB_Tank2_Sekvens`, og lav en ny instans-DB.
 2. Tilføj i `Sekvens_Data`: `Tank2 : "typ_SekvensData"` og
-   `Tank2_Log : Array[0..49] of "typ_SekvensLog"` (begge Retain).
+   `Tank2_Log : Array[0..49] of "typ_SekvensLog"`. `Tank2` skal være Retain, loggen efter behov.
 3. Tilføj i `Sekvens_HMI`: `Tank2 : "typ_SekvensHMI"`.
 4. Ret ind-/udgange, step-tekster og `#Trans[n]`.
 5. `FB_Sekvens16` og FC'erne røres ikke – læg dem gerne i et globalt bibliotek som typer.

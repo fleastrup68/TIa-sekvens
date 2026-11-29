@@ -26,7 +26,7 @@ OB1 (Main)
                          └─ Udgange               (step bits → ventiler/motorer)
 
  io_Data ◄──► "Sekvens_Data".MinSekvens       (RETAIN: step, steptimer, tællere)
- io_Log  ◄──► "Sekvens_Data".MinSekvens_Log   (RETAIN: log over 50 stepskift)
+ io_Log  ◄──► "Sekvens_Data".MinSekvens_Log   (log over 50 stepskift - retain valgfrit)
  io_HMI  ◄──► "Sekvens_HMI".MinSekvens        (HMI: kommandoer og status)
 ```
 
@@ -39,7 +39,7 @@ OB1 (Main)
 | `FC_SekvensLogTekst` | FC | Hjælpefunktion: én log-post som tekstlinje |
 | `FB_Sekvens16` | FB | Sekvensmotoren. Rettes ikke. |
 | `FB_MinSekvens` | FB | Skabelon. Kopiér og ret for hver sekvens. |
-| `Sekvens_Data` | Global DB (RETAIN) | Step og log for alle sekvenser |
+| `Sekvens_Data` | Global DB | Step (retain) og log (retain valgfrit) for alle sekvenser |
 | `Sekvens_HMI` | Global DB | HMI-interface for alle sekvenser |
 | `MinSekvens_DB` | Instans-DB | Instans af skabelonen |
 
@@ -197,9 +197,15 @@ Loggen kan slettes fra HMI (`Cmd_SletLog`).
 | Aktivt step | `Sekvens_Data` | Ja |
 | Steptimer | `Sekvens_Data` | Ja |
 | Cyklustæller, log-løbenummer | `Sekvens_Data` | Ja |
-| Log (50 linjer, ca. 4 kB) | `Sekvens_Data` | Ja (kan slås fra) |
+| Log (50 linjer, ca. 4 kB) | `Sekvens_Data` | **Nej** som standard – kan slås til i DB'en |
 | HMI-status og logtekster | `Sekvens_HMI` | Nej – genopbygges automatisk |
 | Alarm, flanker | Instans-DB | Nej |
+
+**Log og retain:** Som standard er loggen ikke retain og tømmes ved spændingsfald og STOP→RUN.
+Den bevares stadig ved reinit af instans-DB'en, fordi den ligger i `Sekvens_Data`.
+Skal loggen overleve spændingsfald, sættes flueben i **Retain** ud for `<navn>_Log` i
+`Sekvens_Data`. Det koster ca. 4 kB retain-hukommelse pr. sekvens. Løbenummeret i loggen er
+altid retain, så numrene fortsætter efter et spændingsfald.
 
 **Ved spændingsgenkomst, STOP→RUN eller reinit af instans-DB'en midt i en sekvens:**
 1. Sekvensen står i det step, den var i før.
@@ -319,11 +325,11 @@ Fejl giver pause, og varmen slukkes under pause.
 1. Importér kildefilerne 01 → 09 som *External source files* og kør *Generate blocks from source*
    i rækkefølge.
 2. Sæt alarmteksten på `statPA_Timeout` i `FB_Sekvens16`.
-3. Kontrollér at begge linjer i `Sekvens_Data` er Retain.
+3. Kontrollér i `Sekvens_Data` at `MinSekvens` er Retain. Sæt evt. også Retain på `MinSekvens_Log`.
 
 **For hver ny sekvens:**
 1. Kopiér `FB_MinSekvens` med et nyt navn (fx `FB_Tank2_Sekvens`) og opret en ny instans-DB.
-2. Tilføj `Tank2 : "typ_SekvensData"` og `Tank2_Log : Array[0..49] of "typ_SekvensLog"` (Retain)
+2. Tilføj `Tank2 : "typ_SekvensData"` (Retain) og `Tank2_Log : Array[0..49] of "typ_SekvensLog"` (Retain valgfrit)
    i `Sekvens_Data`, og `Tank2 : "typ_SekvensHMI"` i `Sekvens_HMI`.
 3. Ret ind- og udgange til anlæggets signaler.
 4. Udfyld for hvert step: `#Tekst`, evt. `#MaxTid`, evt. `#Naeste` og `#Trans[n]`.
