@@ -100,6 +100,7 @@ END_REGION
 | `#StepTid` | Tid i aktivt step (TIME) |
 | `#S[n]` | Step bit: TRUE når step n er aktivt |
 | `#JumpTo` | Spring direkte til et step fra programmet (fx ved fejl) |
+| `#AktStep` | Kun til visning: aktuelt step. Står øverst i hver step-region, så det ses online ved siden af betingelsen |
 
 Konfigurationen nulstilles i starten af hver cyklus. Kun det, der står i step-regionerne, gælder.
 

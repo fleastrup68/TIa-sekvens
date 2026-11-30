@@ -68,6 +68,7 @@ END_REGION
 | Ingen timeout | Udelad `#MaxTid[n]`-linjen (eller skriv `T#0MS`) |
 | Spring | `#JumpTo := 7;` springer direkte til step 7 (prioritet over transition) |
 | Reset til 0 | `i_Reset := TRUE` – altid step 0, kvitterer alarm, logges |
+| Se aktuelt step online | Monitorering på i `FB_MinSekvens` – `#AktStep` øverst i hver step-region viser aktuelt step |
 
 ### Pause og udgange
 

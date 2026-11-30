@@ -55,6 +55,7 @@ VERSION : 2.0
    VAR_TEMP
       S : Array[0..16] of Bool;   // Step bits (kort navn): #S[3] = step 3 aktivt
       StepTid : Time;   // Steptimer: tid i aktivt step
+      AktStep : Int;   // KUN TIL VISNING: aktuelt step online i hver step-region - må ikke ændres eller bruges i logik
       tempI : Int;
       tempUdgangOK : Bool;   // Aktuatorer må aktiveres - FALSE i pause og genstart-pause
       tempUdgangOK_Pause : Bool;   // Til aktuatorer der skal fortsætte i pause - FALSE kun i genstart-pause
@@ -108,18 +109,21 @@ BEGIN
 	//=============================================================================
 
 	REGION Step 00 - Hvile / startbetingelser
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[0] := 'Hvile - klar til start';
 	    // Startbetingelser: sekvens kan startes (i_Start) når disse er TRUE
 	    #Trans[0] := NOT #i_Fejl AND #i_NiveauLav;
 	END_REGION
 
 	REGION Step 01 - Fyld tank
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[1] := 'Fyld tank';
 	    #MaxTid[1] := T#2M;
 	    #Trans[1] := #i_NiveauHoej;
 	END_REGION
 
 	REGION Step 02 - Start omrører
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[2] := 'Start omrører';
 	    #MaxTid[2] := T#10S;
 	    // Motor skal melde kørende i mindst 2 s
@@ -127,18 +131,21 @@ BEGIN
 	END_REGION
 
 	REGION Step 03 - Opvarm
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[3] := 'Opvarm';
 	    #MaxTid[3] := T#30M;
 	    #Trans[3] := #i_TempOK;
 	END_REGION
 
 	REGION Step 04 - Omrør 10 min
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[4] := 'Omrør 10 min';
 	    // Ren tidsstyring med steptimeren
 	    #Trans[4] := #StepTid >= T#10M;
 	END_REGION
 
 	REGION Step 05 - Tøm tank
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[5] := 'Tøm tank';
 	    #MaxTid[5] := T#3M;
 	    #Naeste[5] := 99;   // Sidste brugte step -> sekvens slut
@@ -147,56 +154,67 @@ BEGIN
 	END_REGION
 
 	REGION Step 06 - (ikke brugt)
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[6] := '';   // Tom tekst = ikke i brug, skjules på HMI
 	    #Trans[6] := FALSE;   // Skiftebetingelse
 	END_REGION
 
 	REGION Step 07 - (ikke brugt)
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[7] := '';   // Tom tekst = ikke i brug, skjules på HMI
 	    #Trans[7] := FALSE;   // Skiftebetingelse
 	END_REGION
 
 	REGION Step 08 - (ikke brugt)
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[8] := '';   // Tom tekst = ikke i brug, skjules på HMI
 	    #Trans[8] := FALSE;   // Skiftebetingelse
 	END_REGION
 
 	REGION Step 09 - (ikke brugt)
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[9] := '';   // Tom tekst = ikke i brug, skjules på HMI
 	    #Trans[9] := FALSE;   // Skiftebetingelse
 	END_REGION
 
 	REGION Step 10 - (ikke brugt)
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[10] := '';   // Tom tekst = ikke i brug, skjules på HMI
 	    #Trans[10] := FALSE;   // Skiftebetingelse
 	END_REGION
 
 	REGION Step 11 - (ikke brugt)
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[11] := '';   // Tom tekst = ikke i brug, skjules på HMI
 	    #Trans[11] := FALSE;   // Skiftebetingelse
 	END_REGION
 
 	REGION Step 12 - (ikke brugt)
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[12] := '';   // Tom tekst = ikke i brug, skjules på HMI
 	    #Trans[12] := FALSE;   // Skiftebetingelse
 	END_REGION
 
 	REGION Step 13 - (ikke brugt)
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[13] := '';   // Tom tekst = ikke i brug, skjules på HMI
 	    #Trans[13] := FALSE;   // Skiftebetingelse
 	END_REGION
 
 	REGION Step 14 - (ikke brugt)
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[14] := '';   // Tom tekst = ikke i brug, skjules på HMI
 	    #Trans[14] := FALSE;   // Skiftebetingelse
 	END_REGION
 
 	REGION Step 15 - (ikke brugt)
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[15] := '';   // Tom tekst = ikke i brug, skjules på HMI
 	    #Trans[15] := FALSE;   // Skiftebetingelse
 	END_REGION
 
 	REGION Step 16 - (ikke brugt)
+	    #AktStep := #io_Data.Step;   // KUN TIL VISNING (online: aktuelt step) - må ikke ændres
 	    #Tekst[16] := '';   // Tom tekst = ikke i brug, skjules på HMI
 	    #Trans[16] := FALSE;   // Skiftebetingelse
 	END_REGION
