@@ -126,6 +126,64 @@ Alle funktioner kan styres både fra programmet (indgange) og fra HMI. De virker
 Tvang ignorerer skiftebetingelser, og aktuatorerne for det nye step aktiveres med det samme,
 medmindre pause er aktiv.
 
+### 5.1 Step-for-step (step-mode)
+
+Indkøringsfunktion. Slås til med `Sel_StepMode` på HMI eller `i_StepMode` fra programmet.
+
+- **Normal drift:** når `#Trans[n]` er opfyldt, skifter sekvensen straks til næste step.
+- **Step-mode:** når `#Trans[n]` er opfyldt, bliver sekvensen stående. Lampen **VENTER**
+  (`WaitConfirm`) lyser, og knappen **NÆSTE STEP** bliver aktiv. Først ved tryk skiftes der.
+
+Skiftebetingelsen skal stadig være opfyldt – NÆSTE STEP springer ikke en betingelse over, den
+bekræfter blot skiftet. Er "Skift OK" grå, sker der intet ved tryk. På den måde kan man følge
+sekvensen ét step ad gangen.
+
+### 5.2 Spring (`#JumpTo`) – fra programmet
+
+Spring bruges til **forgrening** i processen og skrives i egen kode i FB_MinSekvens
+(regionen *Spring (valgfrit)*). Det findes ikke på HMI.
+
+```
+IF #S[3] AND #i_Fejl THEN
+    #JumpTo := 5;      // fejl under opvarmning -> gå til tøm tank
+END_IF;
+```
+
+- `#JumpTo` nulstilles automatisk i starten af hvert scan (regionen *Forberedelse*). Det virker
+  derfor som en **betingelse**, ikke som en værdi der bliver stående.
+- Står der et tal 1..16, som ikke er det aktuelle step, springer sekvensen **i samme scan** –
+  uden flanke og uden tryk.
+- Spring har prioritet over den normale skiftebetingelse.
+- Spring virker **ikke** i step 0 (der skal Start til) og **ikke** under pause.
+- Spring venter ikke på NÆSTE STEP i step-mode – det er en procesreaktion.
+- Logges med årsag **"Spring"**.
+
+### 5.3 Tvang (Force) – manuel indgriben
+
+Tvang bruges når operatør eller service manuelt vil sætte sekvensen i et bestemt step, fx efter
+en fejl eller ved indkøring.
+
+- Skriv stepnummer i **Tving til** (`ForceStep`) og tryk **TVING** (`Cmd_Force`).
+  Fra programmet: `i_ForceStep` + positiv flanke på `i_Force`.
+- Udføres kun på **flanken** (trykket). At skrive tallet alene gør ingenting.
+- Fra HMI kun når `ForceTilladt` (pause, step-mode, genstart-pause eller step 0) og kun til et
+  step der er i brug (har tekst).
+- Virker også i step 0 og under pause – modsat Spring.
+- Logges med årsag **"Tvang"**.
+
+### 5.4 Spring og Tvang – forskelle
+
+Spring og Tvang er to uafhængige funktioner.
+
+| | Spring (`JumpTo`) | Tvang (`Force`) |
+|---|---|---|
+| Hvem udløser | Programkoden | Operatør (HMI) eller program (`i_Force`) |
+| Udløses af | Tallet står der (hvert scan) | Tryk / positiv flanke |
+| Virker under pause | Nej | Ja |
+| Virker fra step 0 | Nej | Ja (også til step 0) |
+| Beskyttet på HMI | – | Kun når `ForceTilladt` |
+| Formål | Forgrening i processen | Manuel indgriben |
+
 ## 6. Steptimer
 
 - `#StepTid` / `o_StepTime` (TIME) og `o_StepTime_s` (REAL, sekunder) angiver tiden i det aktive step.
@@ -228,14 +286,54 @@ Skal loggen overleve spændingsfald, sættes flueben i **Retain** ud for `<navn>
 `Sekvens_Data`. Det koster ca. 4 kB retain-hukommelse pr. sekvens. Løbenummeret i loggen er
 altid retain, så numrene fortsætter efter et spændingsfald.
 
-**Ved spændingsgenkomst, STOP→RUN eller reinit af instans-DB'en midt i en sekvens:**
-1. Sekvensen står i det step, den var i før.
-2. `o_RestartHold` = TRUE, og sekvensen står i pause.
-3. Skabelonen holder **alle aktuatorer slukket**, så intet starter af sig selv.
-4. Operatøren vælger:
-   - **Start** → fortsæt i samme step (steptimeren fortsætter fra den gemte værdi)
-   - **Reset** → afbryd og gå til step 0
-   - **Tvang** → fortsæt i et valgt step
+### 10.1 Genstart-pause (`o_RestartHold`)
+
+Genstart-pausen er en sikkerhedsfunktion: hvis PLC'en starter op, mens sekvensen stod midt i et
+step, kører den **ikke** bare videre af sig selv. Den venter på, at en operatør tager stilling.
+
+**Hvornår aktiveres den**
+
+Steppet (`io_Data.Step`) er retain, så PLC'en husker, hvor sekvensen stod. Motoren har en intern
+bit (`statInitDone`), som ikke er retain og derfor er FALSE efter:
+- spændingsgenkomst
+- STOP → RUN
+- download med reinit af instans-DB'en
+
+Ved første kald derefter gælder:
+- Står sekvensen i **step 1..16**, aktiveres genstart-pausen.
+- Står sekvensen i **step 0**, aktiveres den ikke – der er intet at genoptage.
+
+**Under genstart-pause**
+
+- Sekvensen står i det gemte step. Stepnummer, tekst og step bit er sat.
+- Der sker ingen stepskift, og steptimeren står stille (fortsætter fra den gemte værdi).
+- Skabelonen holder **alle aktuatorer slukket** – også dem der normalt må køre i pause
+  (fx omrøreren via `tempUdgangOK_Pause`).
+- `o_RestartHold` = TRUE og `o_Hold` = TRUE.
+- HMI: lampen **GENSTART** blinker orange, og **TVING** er tilladt (`ForceTilladt`).
+
+**Ud af genstart-pausen**
+
+| Handling | Resultat |
+|---|---|
+| **Start** | Fortsætter i samme step. Startflanken bruges ikke også til et stepskift. |
+| **Reset** | Afbryder og går til step 0. |
+| **Tvang** | Går til det valgte step – nyttigt hvis processen har ændret sig, mens PLC'en var nede. |
+
+- Det er **ikke** nok at slå *Pause* fra. Genstart-pausen er en separat tilstand – der skal
+  trykkes Start, Reset eller Tving. *Auto-genstart* springer den heller ikke over.
+- Er `i_Hold` / *Pause* stadig aktiv, når der trykkes Start, forsvinder genstart-pausen, men
+  sekvensen står i almindelig pause: aktuatorer der må køre i pause tænder, resten først når
+  pausen slås fra.
+
+**Brug af `o_RestartHold`**
+
+Statusudgang til eget program, fx:
+- lampe eller melding "Sekvens venter på genstart"
+- blokering af andre funktioner, indtil operatøren har kvitteret
+- interlock af aktuatorer uden for FB_MinSekvens
+
+Inde i FB_MinSekvens bruges den allerede til at slukke udgangene.
 
 ## 11. HMI-interface (`typ_SekvensHMI`)
 
