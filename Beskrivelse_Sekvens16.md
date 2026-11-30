@@ -294,10 +294,6 @@ Til WinCC Unified PC findes en trin-for-trin vejledning til en genbrugelig facep
 | `i_JumpTo` | Int | Spring til step (0 = intet) |
 | `i_ForceStep` | Int | Tvang: step 0..16 |
 | `i_Force` | Bool | Tvang: udfør (flanke) |
-| `i_Trans` | Array[0..16] of Bool | Skiftebetingelser |
-| `i_Naeste` | Array[1..16] of Int | Næste step: 0 = n+1, 1..16 = spring, 99 = slut |
-| `i_MaxTid` | Array[1..16] of Time | Max tid pr. step (T#0MS = fra) |
-| `i_Tekst` | Array[0..16] of String[40] | Beskrivelse pr. step |
 
 **Udgange**
 
@@ -322,9 +318,15 @@ Til WinCC Unified PC findes en trin-for-trin vejledning til en genbrugelig facep
 
 | Navn | Type | Kobles til |
 |---|---|---|
+| `io_Trans` | Array[0..16] of Bool | Skabelonens `#Trans` – skiftebetingelser |
+| `io_Naeste` | Array[1..16] of Int | Skabelonens `#Naeste` – 0 = n+1, 1..16 = spring, 99 = slut |
+| `io_MaxTid` | Array[1..16] of Time | Skabelonens `#MaxTid` – max tid pr. step |
+| `io_Tekst` | Array[0..16] of String[40] | Skabelonens `#Tekst` – beskrivelse pr. step |
 | `io_Data` | `typ_SekvensData` | `Sekvens_Data.<navn>` |
 | `io_Log` | Array[0..49] of `typ_SekvensLog` | `Sekvens_Data.<navn>_Log` |
 | `io_HMI` | `typ_SekvensHMI` | `Sekvens_HMI.<navn>` |
+
+De fire konfigurations-arrays er InOut for at spare scantid: de overføres som reference i stedet for at blive kopieret ind i blokken hver cyklus. Blokken læser dem kun. HMI-stepoversigten (tekster, max tider, prefix) opdateres hvert sekund – det aktive step, steptid og status opdateres hver cyklus.
 
 ## 13. Eksempelsekvens i skabelonen
 

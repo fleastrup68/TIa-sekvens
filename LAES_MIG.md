@@ -137,9 +137,9 @@ eller step 0). Brug `ForceTilladt` til at gøre Tving-knappen synlig/aktiv.
 | `ForceTilladt` | Bool | Tvang er tilladt nu |
 | `AntalCyklus` | DInt | Gennemførte sekvenser |
 | `StepAktiv[0..16]` | Bool | Step bits til stepoversigt |
-| `StepBrugt[0..16]` | Bool | Step i brug (tekst ikke tom) – til at skjule ubrugte step |
-| `Tekst[0..16]` | String | Alle steptekster |
-| `MaxTidListe_s[0..16]` | Real | Max tid for alle step |
+| `StepBrugt[0..16]` | Bool | Step i brug (tekst ikke tom) – til at skjule ubrugte step (opdateres hvert sekund) |
+| `Tekst[0..16]` | String | Alle steptekster (opdateres hvert sekund) |
+| `MaxTidListe_s[0..16]` | Real | Max tid for alle step (opdateres hvert sekund) |
 | `SidsteTid_s[0..16]` | Real | Seneste varighed af hvert step |
 | `LogTekst[0..49]` | String[100] | Log som færdige tekstlinjer, `[0]` = nyeste |
 
