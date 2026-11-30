@@ -110,7 +110,7 @@ Alle funktioner kan styres både fra programmet (indgange) og fra HMI. De virker
 | Funktion | Indgang | HMI | Virkning |
 |---|---|---|---|
 | Start | `i_Start` (flanke) | `Cmd_Start` | Starter fra step 0. Fortsætter efter genstart-pause. |
-| Pause | `i_Hold` | `Sel_Hold` | Ingen stepskift. Steptimeren står stille. Step bits forbliver aktive. |
+| Pause | `i_Hold` | `Sel_Hold` | Ingen stepskift. Steptimeren står stille. Step bits forbliver aktive, men skabelonen slukker aktuatorerne (se afsnit 7). Ved Start/ophævet pause fortsætter sekvensen i samme step. |
 | Reset | `i_Reset` | `Cmd_Reset` | Går altid til step 0 og kvitterer alarm. Højeste prioritet. |
 | Step-for-step | `i_StepMode` + `i_StepConfirm` | `Sel_StepMode` + `Cmd_StepConfirm` | Skift kræver både opfyldt betingelse og bekræft. Til idriftsætning. |
 | Spring | `i_JumpTo` (1..16) | – | Springer straks til step. Prioritet over transition. Ikke under pause. |
@@ -140,8 +140,28 @@ medmindre pause er aktiv.
   tællere eller sætte setpunkter.
 - Princip: hver aktuator har **én** linje i `REGION Udgange`, hvor de step, den skal være aktiv i,
   er OR'et sammen:
-  `#o_M1_Omroerer := #tempUdgangOK AND (#S[2] OR #S[3] OR #S[4]);`
+  `#o_Ventil := #tempUdgangOK AND (#S[2] OR #S[4]);`
 - Derved kan en aktuator ikke blive styret fra flere steder i programmet.
+
+**Pause og udgange.** Sekvensmotoren stopper kun stepskift og steptimer. Det er skabelonen, der
+bestemmer hvad aktuatorerne gør i pause, via to hjælpebits:
+
+| Hjælpebit | FALSE når | Bruges til |
+|---|---|---|
+| `#tempUdgangOK` | Pause (`i_Hold`, `i_Fejl`, HMI-pause) eller genstart-pause | Standard – aktuatoren slukker i pause |
+| `#tempUdgangOK_Pause` | Kun genstart-pause | Undtagelser der skal køre videre i pause (fx omrører, køling) |
+
+Når pausen ophæves, tænder aktuatorerne igen for det step, sekvensen står i.
+
+**Se om sekvensen er i pause:**
+
+| Hvor | Signal |
+|---|---|
+| Skabelonens udgang | `"MinSekvens_DB".o_Hold` (og `o_RestartHold` for genstart-pause) |
+| Inde i skabelonen | `#Seq.o_Hold` |
+| HMI | `Sekvens_HMI.MinSekvens.Hold` / `.RestartHold` |
+
+`o_Hold` er kun TRUE når sekvensen kører (step ≠ 0).
 
 ## 8. Timeout-overvågning og alarm
 
@@ -317,7 +337,7 @@ Til WinCC Unified PC findes en trin-for-trin vejledning til en genbrugelig facep
 | 5 | Tøm tank | V2 udløb | Niveau lav + 5 s | 3 min |
 
 Step 5 har `Naeste = 99`, så sekvensen slutter efter step 5. Step 6–16 er ikke i brug.
-Fejl giver pause, og varmen slukkes under pause.
+Fejl giver pause. I pause slukkes alle aktuatorer undtagen omrøreren, som er sat op med `#tempUdgangOK_Pause`.
 
 ## 14. Import og ny sekvens – arbejdsgang
 

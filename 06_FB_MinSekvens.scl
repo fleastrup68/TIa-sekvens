@@ -32,6 +32,8 @@ VERSION : 2.0
       o_Step : Int;   // Aktivt step
       o_StepText : String[40];   // Tekst for aktivt step
       o_Running : Bool;   // Sekvens kører
+      o_Hold : Bool;   // Sekvens står i pause (i_Hold, i_Fejl, HMI-pause eller genstart-pause)
+      o_RestartHold : Bool;   // Genstart-pause efter spændingsgenkomst/reinit - afventer Start/Reset
       o_Alarm : Bool;   // Timeout-alarm
    END_VAR
 
@@ -54,7 +56,8 @@ VERSION : 2.0
       S : Array[0..16] of Bool;   // Step bits (kort navn): #S[3] = step 3 aktivt
       StepTid : Time;   // Steptimer: tid i aktivt step
       tempI : Int;
-      tempUdgangOK : Bool;   // Aktuatorer må aktiveres
+      tempUdgangOK : Bool;   // Aktuatorer må aktiveres - FALSE i pause og genstart-pause
+      tempUdgangOK_Pause : Bool;   // Til aktuatorer der skal fortsætte i pause - FALSE kun i genstart-pause
    END_VAR
 
 
@@ -238,16 +241,21 @@ BEGIN
 	//=============================================================================
 
 	REGION Udgange
-	    // Ingen aktuatorer efter spændingsgenkomst før operatøren har givet Start
-	    #tempUdgangOK := NOT #Seq.o_RestartHold;
+	    // Standard: ALLE aktuatorer slukker i pause (i_Hold, i_Fejl, HMI-pause)
+	    // og i genstart-pause efter spændingsgenkomst. Ved Start fortsætter de.
+	    #tempUdgangOK := NOT #Seq.o_Hold AND NOT #Seq.o_RestartHold;
+
+	    // Undtagelse: aktuatorer der skal fortsætte under pause (fx omrører,
+	    // køling). Slukker kun i genstart-pause.
+	    #tempUdgangOK_Pause := NOT #Seq.o_RestartHold;
 
 	    // Én linje pr. aktuator - OR de step hvor den skal være aktiv
 	    #o_V1_Indloeb := #tempUdgangOK AND #S[1];
 
-	    #o_M1_Omroerer := #tempUdgangOK AND (#S[2] OR #S[3] OR #S[4]);
+	    // Eksempel på undtagelse: omrøreren kører videre i pause
+	    #o_M1_Omroerer := #tempUdgangOK_Pause AND (#S[2] OR #S[3] OR #S[4]);
 
-	    // Varme slukkes også ved pause
-	    #o_Varme := #tempUdgangOK AND #S[3] AND NOT #Seq.o_Hold;
+	    #o_Varme := #tempUdgangOK AND #S[3];
 
 	    #o_V2_Udloeb := #tempUdgangOK AND #S[5];
 
@@ -259,6 +267,8 @@ BEGIN
 	    #o_Step := #Seq.o_Step;
 	    #o_StepText := #Seq.o_StepText;
 	    #o_Running := #Seq.o_Running;
+	    #o_Hold := #Seq.o_Hold;
+	    #o_RestartHold := #Seq.o_RestartHold;
 	    #o_Alarm := #Seq.o_TimeoutAlarm;
 	END_REGION
 

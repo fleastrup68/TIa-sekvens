@@ -69,13 +69,30 @@ END_REGION
 | Spring | `#JumpTo := 7;` springer direkte til step 7 (prioritet over transition) |
 | Reset til 0 | `i_Reset := TRUE` – altid step 0, kvitterer alarm, logges |
 
+### Pause og udgange
+
+`i_Hold` (og `i_Fejl`, HMI-pause) stopper stepskift og steptimer. I `REGION Udgange` slukker
+skabelonen aktuatorerne:
+
+```
+#o_V1_Indloeb  := #tempUdgangOK       AND #S[1];                  // slukker i pause (standard)
+#o_M1_Omroerer := #tempUdgangOK_Pause AND (#S[2] OR #S[3]);       // kører videre i pause
+```
+
+Begge slukker i genstart-pause efter spændingsgenkomst. Når pausen ophæves, tænder
+aktuatorerne igen for det aktive step.
+
+**Se om sekvensen er i pause:** `"MinSekvens_DB".o_Hold` (udgang på skabelonen),
+`#Seq.o_Hold` (inde i skabelonen) eller `Sekvens_HMI.MinSekvens.Hold` (HMI).
+`o_Hold` er kun TRUE når sekvensen kører (step ≠ 0).
+
 ## Indgange (program)
 
 | Indgang | Funktion |
 |---|---|
 | `i_Prefix` | Prefix (maks 20 tegn), fx `'SPVA12'`. Står først i alarmteksten og vises på HMI |
 | `i_Start` | Flanke: start fra step 0 / fortsæt efter genstart-pause |
-| `i_Hold` | Pause – ingen stepskift, steptimer stopper |
+| `i_Hold` | Pause – ingen stepskift, steptimer stopper, aktuatorer slukker (se *Pause og udgange*) |
 | `i_Reset` | Til step 0, kvitterer alarm |
 | `i_StepMode` + `i_StepConfirm` | Step-for-step ved idriftsætning |
 | `i_AutoRestart` | Efter sidste step → step 1 i stedet for 0 |
