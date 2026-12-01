@@ -2,7 +2,7 @@
 { S7_Optimized_Access := 'TRUE' }
 AUTHOR : Skabelon
 FAMILY : Sekvens
-VERSION : 2.4
+VERSION : 2.5
    VAR_INPUT
       i_Prefix : String[20];   // Prefix i alarmtekst og på HMI, fx 'SPVA12'
       i_Start : Bool;   // Start sekvens fra step 0 / fortsæt efter genstart-pause (positiv flanke)
@@ -15,6 +15,7 @@ VERSION : 2.4
       i_JumpTo : Int;   // Spring til step 1..16 (0 = intet spring). Prioritet over transition
       i_ForceStep : Int;   // Tvang: step 0..16 der skal tvinges til (fra program)
       i_Force : Bool;   // Tvang: udfør på positiv flanke - virker også i step 0 og under pause
+      i_HMIKnapper : Word := 16#00FF;   // Tilladte HMI-knapper (bit=1): 0 Start, 1 Kvittér, 2 Pause, 3 Reset, 4 Step-mode, 5 Auto-genstart, 6 Tving, 7 Slet log
    END_VAR
 
    VAR_OUTPUT
@@ -59,6 +60,7 @@ VERSION : 2.4
       statPrefix : String[20];   // Ledsageværdi 1: prefix
       statAlarmTekst : String[40];   // Ledsageværdi 3: tekst for step med timeout
       statHMIListeTid_s : LReal;   // Tid siden HMI-stepoversigten sidst blev opdateret [s]
+      statLogSideOld : Int := -1;   // Sidst viste logside (-1 = tving opdatering)
    END_VAR
 
    VAR_TEMP
@@ -76,7 +78,10 @@ VERSION : 2.4
       tempConfirmEdge : Bool;
       tempForceEdge : Bool;
       tempHold : Bool;
-      tempRebuild : Bool;   // Genopbyg HMI-logtekster
+      tempRebuild : Bool;   // Genopbyg HMI-data ud fra loggen (opstart, slet log)
+      tempLogOpd : Bool;   // Opdatér HMI-logvisning (LogVis)
+      tempKnap : Word;   // Tilladte HMI-knapper
+      tempJ : Int;
       tempOldStep : Int;
       tempNewStep : Int;
       tempNext : Int;
@@ -124,6 +129,9 @@ BEGIN
 	//  - Kommandoer Cmd_xxx er pulser - HMI sætter bit, PLC nulstiller den.
 	//  - Sel_xxx er kontakter (holdes af HMI) og OR'es med programmets indgange.
 	//  - Status, stepoversigt og log som tekstlinjer opdateres af blokken.
+	//  - Log til HMI: 10 linjer ad gangen i LogVis[0..9]. HMI vælger side med LogSide.
+	//  - i_HMIKnapper bestemmer hvilke HMI-knapper der er tilladt. En ikke-tilladt
+	//    kommando ignoreres, og en ikke-tilladt kontakt (Sel_xxx) slås fra.
 	//
 	// Retain:
 	//  - Step-nr, steptimer og log ligger i en global DB (io_Data/io_Log), så de
@@ -143,6 +151,8 @@ BEGIN
 	// 2.4      2026-11-30  Scantid: io_Trans/io_Naeste/io_MaxTid/io_Tekst som InOut
 	//                      (reference, ingen kopiering). HMI-stepoversigt opdateres
 	//                      kun hvert sekund.
+	// 2.5      2026-12-01  HMI: log med sider (LogVis/LogSide), tilladte knapper
+	//                      (i_HMIKnapper/Cfg_Knapper), ForceTekst. LogTekst[0..49] fjernet.
 	//=============================================================================
 
 	REGION Opstart og cyklustid
@@ -154,9 +164,9 @@ BEGIN
 	    // Tid siden sidste kald af blokken (bruges til steptimeren)
 	    #tempDelta_s := RUNTIME(#statRuntimeMem);
 
-	    // Genopbyg HMI-logtekster ved opstart, eller hvis HMI-DB'en er blevet reinitialiseret
-	    #tempRebuild := NOT #statInitDone
-	                    OR (#io_Log[0].Nr <> 0 AND #io_HMI.LogTekst[0] = '');
+	    // Genopbyg HMI-data ud fra loggen ved opstart
+	    #tempRebuild := NOT #statInitDone;
+	    #tempLogOpd := FALSE;
 
 	    // Første kald efter opstart eller reinit af instans-DB'en
 	    IF NOT #statInitDone THEN
@@ -174,6 +184,35 @@ BEGIN
 	END_REGION
 
 	REGION Kommandoer - program OR HMI
+	    // Tilladte HMI-knapper - ikke-tilladte kommandoer ignoreres, kontakter slås fra
+	    #tempKnap := #i_HMIKnapper;
+	    #io_HMI.Cfg_Knapper := #tempKnap;
+	    IF NOT #tempKnap.%X0 THEN
+	        #io_HMI.Cmd_Start := FALSE;
+	    END_IF;
+	    IF NOT #tempKnap.%X1 THEN
+	        #io_HMI.Cmd_AlarmAck := FALSE;
+	    END_IF;
+	    IF NOT #tempKnap.%X2 THEN
+	        #io_HMI.Sel_Hold := FALSE;
+	    END_IF;
+	    IF NOT #tempKnap.%X3 THEN
+	        #io_HMI.Cmd_Reset := FALSE;
+	    END_IF;
+	    IF NOT #tempKnap.%X4 THEN
+	        #io_HMI.Sel_StepMode := FALSE;
+	        #io_HMI.Cmd_StepConfirm := FALSE;
+	    END_IF;
+	    IF NOT #tempKnap.%X5 THEN
+	        #io_HMI.Sel_AutoRestart := FALSE;
+	    END_IF;
+	    IF NOT #tempKnap.%X6 THEN
+	        #io_HMI.Cmd_Force := FALSE;
+	    END_IF;
+	    IF NOT #tempKnap.%X7 THEN
+	        #io_HMI.Cmd_SletLog := FALSE;
+	    END_IF;
+
 	    // Tvang fra HMI kun i sikker tilstand
 	    #io_HMI.ForceTilladt := #i_Hold OR #io_HMI.Sel_Hold
 	                            OR #i_StepMode OR #io_HMI.Sel_StepMode
@@ -181,9 +220,11 @@ BEGIN
 	                            OR #io_Data.Step = 0;
 	    // og kun til et step der er i brug (har en tekst)
 	    IF #io_HMI.ForceStep >= 0 AND #io_HMI.ForceStep <= #C_LAST_STEP THEN
+	        #io_HMI.ForceTekst := #io_Tekst[#io_HMI.ForceStep];
 	        #tempForceHMI := #io_HMI.Cmd_Force AND #io_HMI.ForceTilladt
 	                         AND LEN(#io_Tekst[#io_HMI.ForceStep]) > 0;
 	    ELSE
+	        #io_HMI.ForceTekst := '';
 	        #tempForceHMI := FALSE;
 	    END_IF;
 
@@ -206,6 +247,7 @@ BEGIN
 	        FOR #tempI := 0 TO #C_LOG_LAST DO
 	            #io_Log[#tempI] := #statTomLog;
 	        END_FOR;
+	        #io_HMI.LogSide := 0;
 	        #tempRebuild := TRUE;
 	    END_IF;
 
@@ -334,7 +376,6 @@ BEGIN
 	        // Skub loggen én plads ned - ældste ([49]) forsvinder
 	        FOR #tempI := #C_LOG_LAST TO 1 BY -1 DO
 	            #io_Log[#tempI] := #io_Log[#tempI - 1];
-	            #io_HMI.LogTekst[#tempI] := #io_HMI.LogTekst[#tempI - 1];
 	        END_FOR;
 
 	        // Skriv nyeste stepskift i [0]
@@ -348,8 +389,7 @@ BEGIN
 	        #io_Log[0].TidIStep := #o_StepTime;
 	        #io_Log[0].Tidsstempel := #tempNow;
 
-	        // HMI: logtekst og seneste varighed for det forladte step
-	        #io_HMI.LogTekst[0] := "FC_SekvensLogTekst"(Post := #io_Log[0]);
+	        // HMI: seneste varighed for det forladte step (logvisning opdateres i HMI status)
 	        #io_HMI.SidsteTid_s[#tempOldStep] := LREAL_TO_REAL(#io_Data.StepTid_s);
 
 	        // Aktivér nyt step og nulstil steptimer
@@ -433,6 +473,7 @@ BEGIN
 	    #statHMIListeTid_s := #statHMIListeTid_s + #tempDelta_s;
 	    IF #statHMIListeTid_s >= #C_HMI_LISTE_S OR #tempRebuild THEN
 	        #statHMIListeTid_s := 0.0;
+	        #tempLogOpd := TRUE;   // Logvisning også hvert sekund (fx efter reinit af HMI-DB)
 	        #io_HMI.Prefix := #i_Prefix;
 	        #io_HMI.MaxTidListe_s[0] := 0.0;
 	        FOR #tempI := 0 TO #C_LAST_STEP DO
@@ -456,14 +497,34 @@ BEGIN
 	        #io_HMI.RestTid_s := 0.0;
 	    END_IF;
 
-	    // Genopbyg logtekster og seneste steptider ud fra den gemte log
+	    // ---- Log til HMI: 10 linjer ad gangen, side LogSide (0..4) ----
+	    IF #io_HMI.LogSide < 0 THEN
+	        #io_HMI.LogSide := 0;
+	    ELSIF #io_HMI.LogSide > #C_LOG_LAST / 10 THEN
+	        #io_HMI.LogSide := #C_LOG_LAST / 10;
+	    END_IF;
+	    IF #tempLogOpd OR #tempCause <> 0 OR #io_HMI.LogSide <> #statLogSideOld THEN
+	        #statLogSideOld := #io_HMI.LogSide;
+	        FOR #tempI := 0 TO 9 DO
+	            #io_HMI.LogVis[#tempI] := "FC_SekvensLogTekst"(Post := #io_Log[#io_HMI.LogSide * 10 + #tempI]);
+	        END_FOR;
+	        // Antal sider med indhold (loggen fyldes fra [0])
+	        #tempJ := 0;
+	        FOR #tempI := 0 TO #C_LOG_LAST DO
+	            IF #io_Log[#tempI].Nr <> 0 THEN
+	                #tempJ := #tempI + 1;
+	            END_IF;
+	        END_FOR;
+	        #io_HMI.LogSider := MAX(IN1 := 1, IN2 := (#tempJ + 9) / 10);
+	    END_IF;
+
+	    // Genopbyg seneste steptider ud fra den gemte log
 	    IF #tempRebuild THEN
 	        FOR #tempI := 0 TO #C_LAST_STEP DO
 	            #io_HMI.SidsteTid_s[#tempI] := 0.0;
 	        END_FOR;
 	        // Fra ældste til nyeste, så nyeste varighed vinder
 	        FOR #tempI := #C_LOG_LAST TO 0 BY -1 DO
-	            #io_HMI.LogTekst[#tempI] := "FC_SekvensLogTekst"(Post := #io_Log[#tempI]);
 	            IF #io_Log[#tempI].Nr <> 0
 	                AND #io_Log[#tempI].FraStep >= 0 AND #io_Log[#tempI].FraStep <= #C_LAST_STEP
 	            THEN

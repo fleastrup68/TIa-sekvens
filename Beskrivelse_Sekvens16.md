@@ -330,7 +330,10 @@ forsvinder, når der kommer et nyt.
 | `TidIStep` | Time | Hvor længe `FraStep` var aktivt |
 | `Tidsstempel` | DTL | Lokal PLC-tid for skiftet |
 
-Til HMI laves loggen også som færdige tekstlinjer i `Sekvens_HMI.MinSekvens.LogTekst[0..49]`:
+Til HMI laves loggen som færdige tekstlinjer, **10 ad gangen**, i
+`Sekvens_HMI.MinSekvens.LogVis[0..9]`. HMI vælger side med `LogSide` (0 = de nyeste 10,
+1 = de næste 10 … 4), og `LogSider` angiver hvor mange sider der har indhold. Så overføres kun
+10 linjer i stedet for 50. Linjeformat:
 
 ```
 #0012 26.11 14:03:21 S03>S04 00:05:12 Trans  Opvarm
@@ -421,6 +424,21 @@ Inde i FB_MinSekvens bruges den allerede til at slukke udgangene.
 | `Sel_Hold` | Bool | Kontakt: pause |
 | `Sel_StepMode` | Bool | Kontakt: step-for-step |
 | `Sel_AutoRestart` | Bool | Kontakt: auto-genstart |
+| `LogSide` | Int | Logside der vises i `LogVis` (0..4) |
+
+**Tilladte knapper.** Indgangen `i_HMIKnapper` (Word, standard `16#00FF` = alle) bestemmer hvilke
+HMI-knapper der er tilladt:
+
+| Bit | Knap | Bit | Knap |
+|---|---|---|---|
+| 0 | Start | 4 | Step-mode + Næste step |
+| 1 | Kvittér | 5 | Auto-genstart |
+| 2 | Pause | 6 | Tving |
+| 3 | Reset | 7 | Slet log |
+
+Er en bit 0, ignorerer PLC'en kommandoen fra HMI, og en kontakt (`Sel_xxx`) slås fra. Masken
+sendes til HMI i `Cfg_Knapper`, og faceplaten viser kun knapper der er tilladt af **både** PLC'en
+og faceplate-instansen. Programmets egne indgange (`i_Start` osv.) påvirkes ikke.
 
 **Status PLC → HMI**
 
@@ -434,16 +452,19 @@ Inde i FB_MinSekvens bruges den allerede til at slukke udgangene.
 | `Running`, `Hold`, `RestartHold`, `WaitConfirm` | Bool | Tilstand |
 | `TimeoutAlarm` / `TimeoutStep` | Bool / Int | Alarm og hvilket step |
 | `ForceTilladt` | Bool | Tvang fra HMI er tilladt nu |
+| `ForceTekst` | String[40] | Tekst for `ForceStep` (tom = step ikke i brug) |
+| `Cfg_Knapper` | Word | Tilladte knapper fra PLC (= `i_HMIKnapper`) |
 | `AntalCyklus` | DInt | Gennemførte sekvenser |
 | `StepAktiv[0..16]` | Bool | Step bits |
 | `StepBrugt[0..16]` | Bool | Step i brug (til synlighed) |
 | `Tekst[0..16]` | String | Alle steptekster |
 | `MaxTidListe_s[0..16]` | Real | Max tid for alle step |
 | `SidsteTid_s[0..16]` | Real | Seneste varighed af hvert step |
-| `LogTekst[0..49]` | String[100] | Log som tekstlinjer |
+| `LogVis[0..9]` | String[100] | 10 loglinjer for `LogSide` |
+| `LogSider` | Int | Antal logsider med indhold (1..5) |
 
-Til WinCC Unified PC findes en trin-for-trin vejledning til en genbrugelig faceplate i
-`HMI_Unified_Faceplate.md`.
+Til WinCC Unified PC findes en trin-for-trin vejledning til faceplaten i mappen `Unified/`
+(`Unified/Faceplate_Sekvens16.md`).
 
 ## 12. Interface – FB_Sekvens16
 
@@ -462,6 +483,7 @@ Til WinCC Unified PC findes en trin-for-trin vejledning til en genbrugelig facep
 | `i_JumpTo` | Int | Spring til step (0 = intet) |
 | `i_ForceStep` | Int | Tvang: step 0..16 |
 | `i_Force` | Bool | Tvang: udfør (flanke) |
+| `i_HMIKnapper` | Word | Tilladte HMI-knapper, standard `16#00FF` (se afsnit 11) |
 
 **Udgange**
 

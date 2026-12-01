@@ -14,6 +14,7 @@ VERSION : 2.0
       i_AutoRestart : Bool;   // Kør sekvensen igen og igen
       i_ForceStep : Int;   // Tvang: step 0..16 (fx fra HMI)
       i_Force : Bool;   // Tvang: udfør på positiv flanke
+      i_HMIKnapper : Word := 16#00FF;   // Tilladte HMI-knapper (bit=1): 0 Start, 1 Kvittér, 2 Pause, 3 Reset, 4 Step-mode, 5 Auto-genstart, 6 Tving, 7 Slet log
       // ---- Procesignaler - EKSEMPEL, ret til jeres anlæg ----
       i_Fejl : Bool;   // Samlet fejl -> pause
       i_NiveauHoej : Bool;   // Niveauvagt høj i tank
@@ -253,6 +254,7 @@ BEGIN
 	         i_JumpTo := #JumpTo,
 	         i_ForceStep := #i_ForceStep,
 	         i_Force := #i_Force,
+	         i_HMIKnapper := #i_HMIKnapper,
 	         io_Trans := #Trans,
 	         io_Naeste := #Naeste,
 	         io_MaxTid := #MaxTid,

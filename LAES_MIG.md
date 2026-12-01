@@ -118,8 +118,22 @@ Programmets indgange og HMI'ens kommandoer virker side om side (OR).
 | `Sel_Hold` | Bool | Kontakt, *InvertBit* | Pause |
 | `Sel_StepMode` | Bool | Kontakt, *InvertBit* | Step-for-step |
 | `Sel_AutoRestart` | Bool | Kontakt, *InvertBit* | Auto-genstart |
+| `LogSide` | Int | Bladre-knapper 0..4 | Logside der vises i `LogVis` (0 = nyeste 10) |
 
 `Cmd_xxx` er pulser: HMI sætter bit med *SetBit*, PLC nulstiller den selv i næste cyklus.
+
+**Tilladte knapper (`i_HMIKnapper`, Word, standard `16#00FF` = alle):**
+
+| Bit | Knap | Bit | Knap |
+|---|---|---|---|
+| 0 | Start | 4 | Step-mode + Næste step |
+| 1 | Kvittér | 5 | Auto-genstart |
+| 2 | Pause | 6 | Tving |
+| 3 | Reset | 7 | Slet log |
+
+Er en bit 0, ignorerer PLC'en kommandoen, og en kontakt (`Sel_xxx`) slås fra. Masken sendes
+til HMI i `Cfg_Knapper`, så faceplaten kan skjule knappen. Eksempel – ingen Tving og Slet log:
+`i_HMIKnapper := 16#003F`.
 
 **Tvang fra HMI** virker kun når `ForceTilladt = TRUE` (pause, step-mode, genstart-pause
 eller step 0). Brug `ForceTilladt` til at gøre Tving-knappen synlig/aktiv.
@@ -135,13 +149,16 @@ eller step 0). Brug `ForceTilladt` til at gøre Tving-knappen synlig/aktiv.
 | `Running` `Hold` `RestartHold` `WaitConfirm` | Bool | Tilstand |
 | `TimeoutAlarm` / `TimeoutStep` | Bool / Int | Alarm og hvilket step |
 | `ForceTilladt` | Bool | Tvang er tilladt nu |
+| `ForceTekst` | String | Tekst for `ForceStep` (tom = step ikke i brug, kan ikke tvinges til) |
+| `Cfg_Knapper` | Word | Tilladte knapper fra PLC (= `i_HMIKnapper`) |
 | `AntalCyklus` | DInt | Gennemførte sekvenser |
 | `StepAktiv[0..16]` | Bool | Step bits til stepoversigt |
 | `StepBrugt[0..16]` | Bool | Step i brug (tekst ikke tom) – til at skjule ubrugte step (opdateres hvert sekund) |
 | `Tekst[0..16]` | String | Alle steptekster (opdateres hvert sekund) |
 | `MaxTidListe_s[0..16]` | Real | Max tid for alle step (opdateres hvert sekund) |
 | `SidsteTid_s[0..16]` | Real | Seneste varighed af hvert step |
-| `LogTekst[0..49]` | String[100] | Log som færdige tekstlinjer, `[0]` = nyeste |
+| `LogVis[0..9]` | String[100] | 10 loglinjer for `LogSide`, `[0]` = nyeste på siden |
+| `LogSider` | Int | Antal logsider med indhold (1..5) |
 
 Loglinje-format:
 ```
@@ -149,39 +166,11 @@ Loglinje-format:
 Nr    Dato  Klokken  Fra>Til TidIStep Årsag  Tekst for forladt step
 ```
 
-### Forslag til skærmbillede
+### WinCC Unified PC – faceplate
 
-```
-┌──────────────────────────────────────────────────────────────────────────┐
-│ SEKVENS: Tank 1                      [KØRER] [PAUSE] [GENSTART] [ALARM]  │
-├──────────────────────────────────────────────────────────────────────────┤
-│ Step:  03   Opvarm                              Skift OK: ●              │
-│ Tid i step:  125.4 s     Max: 1800.0 s     Rest: 1674.6 s                │
-│ Cyklusser: 42                                                            │
-├────────────────────────────────────┬─────────────────────────────────────┤
-│ STEPOVERSIGT                       │ BETJENING                           │
-│ ● 00 Hvile - klar til start        │ [ START ]  [ RESET ]  [ KVITTÉR ]   │
-│ ● 01 Fyld tank       max  120 s  95│                                     │
-│ ● 02 Start omrører   max   10 s   3│ ( ) Pause   ( ) Step-mode           │
-│ ◉ 03 Opvarm          max 1800 s    │ ( ) Auto-genstart                   │
-│ ● 04 Omrør 10 min              600 │ [ NÆSTE STEP ]  (kun i step-mode)   │
-│ ● 05 Tøm tank        max  180 s  42│                                     │
-│   ...                              │ Tving til step: [ 05 ]  [ TVING ]   │
-│                                    │ (aktiv når ForceTilladt)            │
-├────────────────────────────────────┴─────────────────────────────────────┤
-│ LOG (nyeste øverst)                                          [SLET LOG]  │
-│ #0012 26.11 14:03:21 S02>S03 00:00:03 Trans  Start omrører               │
-│ #0011 26.11 14:03:18 S01>S02 00:01:35 Trans  Fyld tank                   │
-│ ...                                                                      │
-└──────────────────────────────────────────────────────────────────────────┘
-```
-
-- Stepoversigt: 17 linjer med lampe (`StepAktiv[n]`), tekstfelt (`Tekst[n]`), `MaxTidListe_s[n]`
-  og `SidsteTid_s[n]`. Skjul gerne linjer hvor teksten starter med "Step " (ubrugte).
-- Log: 50 tekstfelter (eller en liste/tabel i WinCC Unified) på `LogTekst[0..49]`.
-- **WinCC Unified PC:** se [HMI_Unified_Faceplate.md](HMI_Unified_Faceplate.md) for trin-for-trin faceplate.
-- Laves skærmen som **faceplate** med et interface af typen `typ_SekvensHMI`, kan den
-  genbruges til alle sekvenser – kobl blot faceplaten til `Sekvens_HMI.<sekvensnavn>`.
+Se [Unified/Faceplate_Sekvens16.md](Unified/Faceplate_Sekvens16.md): en lille faceplate
+(stepnr, tekst, alarmramme) der åbner en popup med fanerne Status, Betjening og Log.
+Brugerrettigheder Operator/Superuser og tilladte knapper fra både PLC og faceplate.
 
 ## Alarm (Program_Alarm)
 
