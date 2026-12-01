@@ -1,5 +1,5 @@
 // =============================================================================
-// fp_SekvensMini - scripts
+// fp_SekvensMain - scripts
 // Kopiér KROPPEN af hver funktion ind i den funktion, som TIA-script-editoren
 // opretter for elementet (funktionsnavn og parametre laves af editoren).
 // Farver er ARGB: 0xAARRGGBB
@@ -38,7 +38,7 @@ function Aaben_Popup(item) {
     const prefix  = Tags('Seq.Prefix').Read();
 
     if (hmiTag === '') {
-        HMIRuntime.Trace('fp_SekvensMini: property HMITag er ikke udfyldt');
+        HMIRuntime.Trace('fp_SekvensMain: property HMITag er ikke udfyldt');
         return;
     }
 

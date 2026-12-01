@@ -7,11 +7,11 @@ ForceTekst).
 
 | Faceplate-type | Indhold | Størrelse |
 |---|---|---|
-| `fp_SekvensMini` | Prefix, stepnr, steptekst, statuslampe, rød alarmramme. Klik åbner popup | 260 × 44 px |
+| `fp_SekvensMain` | Prefix, stepnr, steptekst, statuslampe, rød alarmramme. Klik åbner popup | 260 × 44 px |
 | `fp_SekvensPopup` | Fanerne **Status**, **Betjening**, **Log** (kan udvides) | 520 × 600 px |
 
 ```
-fp_SekvensMini (mange på samme skærm)
+fp_SekvensMain (mange på samme skærm)
 ┌──────────────────────────────────┐
 │ SPVA12  Tank 1             ●     │   prefix, titel, statuslampe
 │ 03  Opvarm                       │   stepnr, steptekst
@@ -27,9 +27,9 @@ fp_SekvensPopup
 ```
 
 Begge typer har interface-tagget `Seq` af typen `typ_SekvensHMI`. Popup'en får samme HMI-tag
-som mini-faceplaten, så der kun skal kobles ét tag pr. sekvens.
+som hovedfaceplaten, så der kun skal kobles ét tag pr. sekvens.
 
-**Datamængde:** mini-faceplaten bruger kun 7 tags (`Prefix`, `Step`, `StepTekst`, `Running`,
+**Datamængde:** hovedfaceplaten bruger kun 7 tags (`Prefix`, `Step`, `StepTekst`, `Running`,
 `Hold`, `RestartHold`, `TimeoutAlarm`). Popup'en læser kun data mens den er åben, og loggen er
 10 linjer ad gangen (ca. 1 kB) i stedet for 50.
 
@@ -43,7 +43,7 @@ Scripts ligger i [scripts/](scripts/) og kopieres ind i TIA.
    så `typ_SekvensHMI` v1.1 og `Sekvens_HMI` kendes.
 2. Opret en tagtabel `Sekvenser` og træk `Sekvens_HMI.MinSekvens` ind fra proxyen. Der oprettes
    ét struktureret HMI-tag, fx `Sekvens_HMI_MinSekvens`. Acquisition cycle **1 s**.
-3. Notér HMI-tagnavnet – det skal skrives på mini-faceplaten (property `HMITag`).
+3. Notér HMI-tagnavnet – det skal skrives på hovedfaceplaten (property `HMITag`).
 
 > Kan `typ_SekvensHMI` ikke vælges som datatype i faceplate-interfacet (proxy-begrænsning),
 > så opret en HMI-UDT med samme medlemmer og brug den. Medlemmerne fremgår af
@@ -74,7 +74,7 @@ Fanebladsknapper og log-bladring har ingen rettighed (kun visning).
 
 ---
 
-## 4. `fp_SekvensMini`
+## 4. `fp_SekvensMain`
 
 Projektbibliotek → **Types** → *Add new type* → **Faceplate**. Størrelse **260 × 44 px**.
 
@@ -94,7 +94,7 @@ Projektbibliotek → **Types** → *Add new type* → **Faceplate**. Størrelse 
 | `Ramme` | Rektangel | 0,0 / 260×44 | Baggrund mørkegrå. **Border width 3**. Border color: tag-dynamisering `Seq.TimeoutAlarm` – 0 = grå, 1 = **rød, flashing** |
 | `Txt_Prefix` | Tekst | 6,3 / 70×18 | Text = `Seq.Prefix`, fed |
 | `Txt_Titel` | Tekst | 80,3 / 150×18 | Text = property `Titel` |
-| `Lampe` | Cirkel Ø14 | 238,5 | Background color = script `Lampe_Farve` (scripts/fp_SekvensMini.js) |
+| `Lampe` | Cirkel Ø14 | 238,5 | Background color = script `Lampe_Farve` (scripts/fp_SekvensMain.js) |
 | `IO_Step` | I/O-felt, output | 6,22 / 28×18 | `Seq.Step`, format `00` |
 | `Txt_StepTekst` | Tekst | 38,22 / 216×18 | `Seq.StepTekst` |
 | `Btn_Aaben` | Knap, transparent, uden ramme | 0,0 / 260×44 (øverst) | Event *Click left mouse button* → script `Aaben_Popup` |
@@ -203,12 +203,12 @@ Release version.
 
 ## 6. Brug på et skærmbillede
 
-1. Træk `fp_SekvensMini` ind (gerne mange i et gitter – 260×44 giver fx 6 × 20 på 1920×1080).
+1. Træk `fp_SekvensMain` ind (gerne mange i et gitter – 260×44 giver fx 6 × 20 på 1920×1080).
 2. Interface `Seq` → HMI-tagget, fx `Sekvens_HMI_MinSekvens`.
 3. Property `HMITag` → **samme navn som tekst**: `Sekvens_HMI_MinSekvens`.
 4. Property `Titel` → fx `Tank 1`. Evt. `Knapper` → 63 for at skjule Tving og Slet log.
 
-Ny sekvens = ny linje i `Sekvens_HMI` (PLC) → opdatér proxy → nyt HMI-tag → ny mini-instans.
+Ny sekvens = ny linje i `Sekvens_HMI` (PLC) → opdatér proxy → nyt HMI-tag → ny `fp_SekvensMain`-instans.
 
 ---
 
@@ -229,11 +229,11 @@ Unified-scripting er ikke testet her (TIA V21 er ikke på denne PC). Punkter at 
 
 ## 8. Test (PLCSIM Advanced + Unified PC Runtime)
 
-1. Mini viser prefix, step og tekst. Klik → popup åbner på Status.
+1. `fp_SekvensMain` viser prefix, step og tekst. Klik → popup åbner på Status.
 2. Uden login: alle betjeningsknapper beder om login.
 3. Login Operator: Start, Kvittér, Pause virker – Reset/Tving osv. afvises.
 4. Login Superuser: alt virker.
 5. `i_HMIKnapper := 16#003F` i PLC → Tving og Slet log forsvinder.
 6. Property `Knapper` = 251 (bit 2 = 0) → Pause forsvinder på den instans.
-7. Lad et step med `MaxTid` løbe ud → rammen på mini blinker rødt, Kvittér fjerner det.
+7. Lad et step med `MaxTid` løbe ud → rammen på `fp_SekvensMain` blinker rødt, Kvittér fjerner det.
 8. Kør mere end 10 stepskift → Log viser "Side 1 / 2", Ældre ▶ viser de næste.
