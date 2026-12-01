@@ -61,7 +61,7 @@ END_REGION
 |---|---|
 | Skiftebetingelse | `#Trans[n]` = betingelse for at *forlade* step n. `#Trans[0]` = startbetingelser |
 | Steptimer | `#StepTid` (TIME). Nulstilles ved hvert stepskift, står stille i pause |
-| Step bits | `#S[n]` – brug dem i `REGION Udgange` til ventiler og motorblokke |
+| Step bits | `#S[n]` – brug dem i `REGION Udgange` til ventiler og motorblokke. Gyldige i hele blokken, så de må også bruges i betingelser og spring |
 | Første cyklus i step | `#Seq.o_StepEntry` (1-cyklus puls) |
 | Næste step | `#Naeste[n]`: udelad = n+1, 1..16 = spring, **99 = sekvens slut** |
 | Ubrugte step | Lad dem stå med tom `#Tekst[n] := ''` (skjules på HMI). Sæt `#Naeste[sidste brugte] := 99` |

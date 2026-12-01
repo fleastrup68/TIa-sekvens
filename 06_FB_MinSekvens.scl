@@ -76,7 +76,7 @@ BEGIN
 	//   #Trans[n]  := ...;             skiftebetingelse for at FORLADE step n
 	//
 	// Steptimer : #StepTid  (fx  #Trans[2] := #StepTid >= T#10S;)
-	// Step bits : #S[n]     (bruges i REGION "Udgange" til ventiler og motorer)
+	// Step bits : #S[n]     (til udgange, og må også bruges i betingelser/spring)
 	//
 	// Ubrugte step: lad dem stå. Sæt #Naeste[sidste brugte step] := 99.
 	//               Tom #Tekst[n] = step skjules på HMI og kan ikke tvinges til.
@@ -99,6 +99,16 @@ BEGIN
 	    #Trans[0] := FALSE;
 	    #Tekst[0] := '';
 	    #JumpTo := 0;
+
+	    // Step bits gyldige allerede her, så #S[n] kan bruges i skiftebetingelser og spring.
+	    // Dannes direkte af det gemte step (io_Data.Step) - virker også i første scan efter
+	    // opstart/reinit. Opdateres igen efter motorkaldet (REGION Kald sekvensmotor).
+	    FOR #tempI := 0 TO 16 DO
+	        #S[#tempI] := FALSE;
+	    END_FOR;
+	    IF #io_Data.Step >= 0 AND #io_Data.Step <= 16 THEN
+	        #S[#io_Data.Step] := TRUE;
+	    END_IF;
 
 	    // Steptimer fra sekvensmotoren
 	    #StepTid := #Seq.o_StepTime;
@@ -222,7 +232,7 @@ BEGIN
 	REGION Spring (valgfrit)
 	    // Spring direkte til et andet step uafhængigt af transitionen.
 	    // Eksempel: fejl i opvarmning -> tøm tanken
-	    // IF #Seq.o_StepBit[3] AND #i_Fejl THEN
+	    // IF #S[3] AND #i_Fejl THEN
 	    //     #JumpTo := 5;
 	    // END_IF;
 	END_REGION
@@ -251,7 +261,7 @@ BEGIN
 	         io_Log := #io_Log,
 	         io_HMI := #io_HMI);
 
-	    #S := #Seq.o_StepBit;   // Step bits med kort navn
+	    #S := #Seq.o_StepBit;   // Step bits efter evt. stepskift - bruges i REGION Udgange
 	END_REGION
 
 	//=============================================================================

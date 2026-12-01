@@ -195,6 +195,10 @@ Spring og Tvang er to uafhængige funktioner.
 ## 7. Step bits
 
 - `#S[0..16]` (= `o_StepBit`): præcis én bit er TRUE, nemlig den for det aktive step.
+- `#S` dannes to gange pr. scan:
+  - i `REGION Forberedelse` ud fra det gemte step (`io_Data.Step`). Så er `#S[n]` gyldig i
+    step-regionerne og kan bruges i skiftebetingelser og spring, fx `IF #S[3] AND #i_Fejl THEN`.
+  - efter motorkaldet fra `#Seq.o_StepBit`. Så følger udgangene et stepskift i samme scan.
 - `#Seq.o_StepEntry` er TRUE i én cyklus, når et nyt step aktiveres. Den bruges fx til at nulstille
   tællere eller sætte setpunkter.
 - Princip: hver aktuator har **én** linje i `REGION Udgange`, hvor de step, den skal være aktiv i,
@@ -221,6 +225,72 @@ Når pausen ophæves, tænder aktuatorerne igen for det step, sekvensen står i.
 | HMI | `Sekvens_HMI.MinSekvens.Hold` / `.RestartHold` |
 
 `o_Hold` er kun TRUE når sekvensen kører (step ≠ 0).
+
+### 7.1 Brug af step i andre blokke
+
+`#S` er en temp-variabel og findes kun inde i FB_MinSekvens. Uden for blokken bruges stepnummeret
+i den globale DB:
+
+| Hvor | Signal | Brug |
+|---|---|---|
+| Global DB | `"Sekvens_Data".MinSekvens.Step` | **Anbefales.** Det step motoren arbejder med. Retain, og overlever ændringer af interface og reinit af instans-DB. |
+| Instans-DB | `"MinSekvens_DB".Seq.o_StepBit[n]`, `"MinSekvens_DB".o_Step` | Virker, men nulstilles ved reinit af instans-DB'en. |
+| HMI-DB | `"Sekvens_HMI".MinSekvens.StepAktiv[n]` | Kun til HMI – byg ikke logik på den. |
+
+Eksempel i en anden blok:
+
+```
+#Pumpe    := "Sekvens_Data".MinSekvens.Step = 3;
+#Fyldning := "Sekvens_Data".MinSekvens.Step >= 1 AND "Sekvens_Data".MinSekvens.Step <= 2;
+```
+
+Vær opmærksom på:
+- **Kaldrækkefølge:** kaldes den anden blok før FB_MinSekvens i OB1, ser den stepnummeret fra
+  forrige scan (én cyklus forsinket). Kald gerne sekvensen først.
+- **Pause:** stepnummeret står der også under pause. Skal en aktuator i en anden blok slukke i
+  pause, skal `"MinSekvens_DB".o_Hold` og `o_RestartHold` også indgå.
+- **Én linje pr. aktuator:** styr helst en aktuator ét sted. Udgange styret fra flere blokke er
+  sværere at fejlsøge.
+
+### 7.2 Samspil mellem sekvenser
+
+Eksempel: sekvensen i `FB_Tank2` må først gå videre fra step 5, når MinSekvens står i step 3.
+Betingelsen skrives direkte i step-regionen i `FB_Tank2`:
+
+```
+REGION Step 05 - Vent på MinSekvens step 3
+    #AktStep := #io_Data.Step;   // KUN TIL VISNING
+    #Tekst[5] := 'Vent på MinSekvens step 3';
+    // Frigivelse fra anden sekvens
+    #Trans[5] := "Sekvens_Data".MinSekvens.Step = 3;
+END_REGION
+```
+
+- Sekvensen kan læses fra top til bund, og værdien ses online ved betingelsen.
+- *Cross-reference* på `"Sekvens_Data".MinSekvens.Step` viser, hvor den bruges.
+- `FB_Tank2` er nu bundet til MinSekvens. Kopieres blokken til en ny sekvens, skal referencen
+  rettes. Omdøbes `MinSekvens` i `Sekvens_Data`, retter TIA normalt referencen selv – ellers giver
+  oversættelsen en fejl.
+- Alternativ for blokke der genbruges: lav en indgang (fx `i_MinSekvensStep3`) på `FB_Tank2` og
+  forbind den i OB1: `i_MinSekvensStep3 := "Sekvens_Data".MinSekvens.Step = 3`.
+
+**Kan MinSekvens nå at forlade step 3, før Tank2 når step 5?** `= 3` er kun TRUE, mens MinSekvens
+står i step 3. Ellers venter Tank2 for evigt.
+
+| Situation | Løsning |
+|---|---|
+| MinSekvens står længe i step 3 | `= 3` er nok |
+| Tank2 må fortsætte, når MinSekvens er nået *mindst* til step 3 | `>= 3` (pas på spring tilbage og step 0 efter slut) |
+| Begge skal synkroniseres | Handshake: MinSekvens venter i step 3, til Tank2 er gået videre |
+
+Handshake – i FB_MinSekvens step 3:
+
+```
+#Trans[3] := #i_TempOK AND "Sekvens_Data".Tank2.Step > 5;
+```
+
+Kan Tank2 springe tilbage eller slutte, før MinSekvens når step 3, er `> 5` ikke nok. Så skal
+Tank2 sætte en kvitteringsbit, som MinSekvens nulstiller.
 
 ## 8. Timeout-overvågning og alarm
 
